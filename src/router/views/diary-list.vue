@@ -60,6 +60,7 @@
                     filterByAttention ? 'red--text' : 'color-grey-filter'
                   } mr-2`
                 "
+                :title="$t('needs_attention')"
                 @click="filterByAttention = !filterByAttention"
               >
                 mdi-clipboard-alert-outline
@@ -73,40 +74,18 @@
                 mdi-calendar-clock
               </v-icon>
               <v-icon
-                :class="
-                  `${
-                    filterByImpression.includes(3)
-                      ? 'green--text'
-                      : 'color-grey-filter'
-                  } mr-2`
+                v-for="value in [3, 2, 1]"
+                :key="'impression-' + value"
+                class="mr-2"
+                :color="
+                  filterByImpression.includes(value)
+                    ? impressions[value].color
+                    : 'grey'
                 "
-                @click="filterByImpression = 3"
+                :title="$t(impressions[value].label)"
+                @click="filterByImpression = value"
               >
-                mdi-emoticon-happy
-              </v-icon>
-              <v-icon
-                :class="
-                  `${
-                    filterByImpression.includes(2)
-                      ? 'orange--text'
-                      : 'color-grey-filter'
-                  } mr-2`
-                "
-                @click="filterByImpression = 2"
-              >
-                mdi-emoticon-neutral
-              </v-icon>
-              <v-icon
-                :class="
-                  `${
-                    filterByImpression.includes(1)
-                      ? 'red--text'
-                      : 'color-grey-filter'
-                  } mr-2`
-                "
-                @click="filterByImpression = 1"
-              >
-                mdi-emoticon-sad
+                {{ impressions[value].icon }}
               </v-icon>
             </v-card-actions>
           </div>
@@ -171,6 +150,7 @@
 import Api from '@api/Api'
 import Confirm from '@components/confirm.vue'
 import DiaryCard from '@components/diary-card.vue'
+import { impressions } from '@components/input-fields/impressions.js'
 import Layout from '@layouts/main.vue'
 import { mapGetters } from 'vuex'
 import {
@@ -210,6 +190,7 @@ export default {
   ],
   data: function() {
     return {
+      impressions,
       ready: false,
       loading: false,
       scrollCount: 0,

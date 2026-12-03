@@ -1,31 +1,29 @@
 <template>
-  <div>
-    <div class="smile-wrapper d-flex align-center ml-1">
-      <v-icon
-        :class="`${object[property] === 1 ? 'red--text' : 'color-grey'} mr-3`"
-        @click="updateObject(1, property)"
-      >
-        mdi-emoticon-sad
+  <div class="smile-rating d-flex" role="radiogroup">
+    <button
+      v-for="(smiley, value) in impressions"
+      :key="value"
+      type="button"
+      role="radio"
+      :aria-checked="String(object[property] === Number(value))"
+      :class="[
+        'smile-rating__option',
+        object[property] === Number(value) &&
+          `smile-rating__option--active ${colored ? smiley.color : 'accent'}`,
+      ]"
+      @click="updateObject(Number(value), property)"
+    >
+      <v-icon :color="object[property] === Number(value) ? 'white' : ''">
+        {{ smiley.icon }}
       </v-icon>
-      <v-icon
-        :class="
-          `${object[property] === 2 ? 'orange--text' : 'color-grey'} mr-3`
-        "
-        @click="updateObject(2, property)"
-      >
-        mdi-emoticon-neutral
-      </v-icon>
-      <v-icon
-        :class="`${object[property] === 3 ? 'green--text' : 'color-grey'} mr-3`"
-        @click="updateObject(3, property)"
-      >
-        mdi-emoticon-happy
-      </v-icon>
-    </div>
+      <span>{{ $t(smiley.label) }}</span>
+    </button>
   </div>
 </template>
 
 <script>
+import { impressions } from '@components/input-fields/impressions.js'
+
 export default {
   props: {
     object: {
@@ -36,6 +34,14 @@ export default {
       type: [String, Number],
       required: true,
     },
+    // status colours (red/orange/green) are reserved for the overall impression
+    colored: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  data() {
+    return { impressions }
   },
   methods: {
     setInspectionEdited(bool) {
@@ -54,7 +60,22 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.smile-wrapper {
-  height: 30px !important;
+.smile-rating {
+  gap: 8px;
+}
+.smile-rating__option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 72px;
+  padding: 8px;
+  font-size: 14px;
+  border: 1px solid $color-grey-light;
+  border-radius: 6px;
+  &--active {
+    font-weight: 600;
+    color: white;
+    border-color: transparent;
+  }
 }
 </style>

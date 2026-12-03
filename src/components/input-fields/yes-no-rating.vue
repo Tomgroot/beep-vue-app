@@ -1,49 +1,23 @@
 <template>
-  <div>
-    <div>
-      <v-btn
-        :class="
-          `yes-no-button pl-0 ${yesRed ? 'yes-red' : ''} ${
-            small ? 'yes-no-button--small pr-0' : 'pr-2'
-          }`
-        "
-        :disabled="disabled"
-        text
-        @click="updateObject(1, property)"
-      >
-        <v-icon
-          left
-          :class="
-            object[property] === 1 || object[property] === true
-              ? 'green--text'
-              : 'color-grey'
-          "
-          >mdi-check-circle</v-icon
-        >
-        {{ $t('yes') }}
-      </v-btn>
-      <v-btn
-        :class="
-          `yes-no-button ${yesRed ? 'yes-red' : ''} ${
-            small ? 'yes-no-button--small px-0' : 'px-2'
-          }`
-        "
-        :disabled="disabled"
-        text
-        @click="updateObject(0, property)"
-      >
-        <v-icon
-          left
-          :class="
-            object[property] === 0 || object[property] === false
-              ? 'red--text'
-              : 'color-grey'
-          "
-          >mdi-close-circle</v-icon
-        >
-        {{ $t('no') }}
-      </v-btn>
-    </div>
+  <div
+    :class="['yes-no', { 'yes-no--small': small }]"
+    role="radiogroup"
+  >
+    <button
+      v-for="option in options"
+      :key="option.value"
+      type="button"
+      role="radio"
+      :aria-checked="String(isSelected(option.value))"
+      :disabled="disabled"
+      :class="[
+        'yes-no__option',
+        isSelected(option.value) && `yes-no__option--active ${option.color}`,
+      ]"
+      @click="updateObject(option.value, property)"
+    >
+      {{ $t(option.label) }}
+    </button>
   </div>
 </template>
 
@@ -74,7 +48,18 @@ export default {
       default: false,
     },
   },
+  computed: {
+    options() {
+      return [
+        { value: 1, label: 'yes', color: this.yesRed ? 'red' : 'green' },
+        { value: 0, label: 'no', color: this.yesRed ? 'green' : 'red' },
+      ]
+    },
+  },
   methods: {
+    isSelected(value) {
+      return this.object[this.property] === value || this.object[this.property] === Boolean(value)
+    },
     setInspectionEdited(bool) {
       this.$store.commit('inspections/setInspectionEdited', bool)
     },
@@ -91,21 +76,30 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.yes-no-button {
-  height: 30px !important;
-
-  &.yes-red {
-    .green--text {
-      color: $color-red !important;
-    }
-    .red--text {
-      color: $color-green !important;
-    }
+.yes-no {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid $color-grey-light;
+  border-radius: 6px;
+}
+.yes-no__option {
+  min-width: 64px;
+  padding: 6px 16px;
+  font-size: 14px;
+  & + & {
+    border-left: 1px solid $color-grey-light;
   }
-
-  &.yes-no-button--small {
-    height: auto !important;
-    font-size: 12px !important;
+  &--active {
+    font-weight: 600;
+    color: white;
   }
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+.yes-no--small .yes-no__option {
+  min-width: 40px;
+  padding: 2px 8px;
+  font-size: 12px;
 }
 </style>

@@ -130,22 +130,11 @@
                     >
                       <div class="mr-1 my-0">
                         <v-icon
-                          v-if="inspection.impression === 1"
-                          class="red--text"
+                          v-if="impressions[inspection.impression]"
+                          :color="impressions[inspection.impression].color"
+                          :title="$t(impressions[inspection.impression].label)"
                         >
-                          mdi-emoticon-sad
-                        </v-icon>
-                        <v-icon
-                          v-if="inspection.impression === 3"
-                          class="green--text"
-                        >
-                          mdi-emoticon-happy
-                        </v-icon>
-                        <v-icon
-                          v-if="inspection.impression === 2"
-                          class="orange--text"
-                        >
-                          mdi-emoticon-neutral
+                          {{ impressions[inspection.impression].icon }}
                         </v-icon>
                         <div
                           v-if="!inspection.impression && !smallScreen"
@@ -364,6 +353,7 @@
 
 <script>
 import HiveIcon from '@components/hive-icon.vue'
+import { impressions } from '@components/input-fields/impressions.js'
 import { mapGetters } from 'vuex'
 
 export default {
@@ -381,6 +371,9 @@ export default {
       default: null,
       required: false,
     },
+  },
+  data() {
+    return { impressions }
   },
   computed: {
     ...mapGetters('inspections', ['diaryFilterByGroup']),

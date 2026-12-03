@@ -40,40 +40,17 @@
       v-else-if="ready && !hiveNotEditable"
       ref="form"
       v-model="valid"
-      class="no-print"
+      class="inspect-page no-print"
     >
       <v-toolbar v-if="ready" class="save-bar zindex4" dense light>
         <v-spacer></v-spacer>
-        <v-btn
-          v-if="
-            !uploadMode &&
-              selectedChecklist &&
-              selectedChecklist.owner &&
-              !mobile
-          "
-          tile
-          outlined
-          class="mr-3"
-          color="accent"
-          @click="editChecklist"
-        >
-          <v-icon left>mdi-pencil</v-icon>
-          {{ $t('Edit_checklist') }}
-        </v-btn>
         <v-btn
           v-if="onlineMode"
           tile
           outlined
           color="black"
           class="save-button-mobile-wide mr-1"
-          :disabled="
-            !valid ||
-              (selectedHives && selectedHives.length === 0) ||
-              showLoadingIcon ||
-              forceInspectionDate ||
-              invalidDate ||
-              (activeInspection && activeInspection.date === null)
-          "
+          :disabled="saveDisabled"
           @click.prevent="confirmSaveInspection"
         >
           <v-progress-circular
@@ -141,171 +118,154 @@
             </v-alert>
           </v-col>
         </v-row>
-        <v-row v-if="onlineMode" class="mb-3 no-print">
-          <v-col class="mobile-2" cols="12" md="4">
-            <v-row>
-              <v-col cols="12" sm="7" md="12">
-                <div
-                  v-if="!parseMode"
-                  class="beep-label mt-n3 mt-sm-0"
-                  v-text="treeselectLabel"
-                ></div>
-                <labelWithDescription
-                  v-if="parseMode"
-                  :plain-text="treeselectLabel"
-                  :parse-mode="true"
-                  :check-answer="selectedHiveSetId === null"
-                  :parsed-images="parsedImages['location']"
-                ></labelWithDescription>
-                <Treeselect
-                  v-if="sortedHiveSets && sortedHiveSets.length > 0"
-                  v-model="selectedHiveSetId"
-                  :options="sortedHiveSets"
-                  :normalizer="normalizerHiveSets"
-                  :placeholder="treeselectLabel"
-                  :no-results-text="`${$t('no_results')}`"
-                  :disable-branch-nodes="true"
-                  :disabled="offlineMode"
-                  :default-expand-level="1"
-                  :class="
-                    parseMode && selectedHiveSetId === null ? 'color-red' : ''
-                  "
-                  @input="selectHiveSet($event)"
-                />
-              </v-col>
-              <v-col
-                cols="12"
-                sm="5"
-                md="12"
-                class="py-0 py-sm-3 mb-n2 mb-sm-0 mt-sm-3 mt-md-0 hives-switch d-flex align-center"
-              >
-                <v-switch
-                  v-if="selectedHiveSet"
-                  v-model="allHivesSelected"
-                  :label="
-                    `${
-                      selectedHiveSet.users
-                        ? $t('select_all_editable_hives')
-                        : $t('select_all_hives')
-                    }`
-                  "
-                  :disabled="offlineMode"
-                  hide-details
-                ></v-switch>
-              </v-col>
-            </v-row>
-          </v-col>
-
-          <v-col cols="12" md="5" class="mobile-3 mb-n3 mb-sm-0">
-            <labelWithDescription
-              v-if="parseMode"
-              :plain-text="$t('Select') + ' ' + $tc('hive', 1)"
-              :parse-mode="true"
-              :check-answer="selectedHives.length === 0"
-              :parsed-images="parsedImages['hive']"
-            ></labelWithDescription>
-            <ApiaryPreviewHiveSelector
-              v-if="
-                selectedHiveSet && editableHives && editableHives.length > 0
-              "
-              :hives="selectedHiveSet.hives"
-              :hives-selected="offlineMode ? [] : selectedHives"
-              :hives-editable="offlineMode ? [] : editableHives"
-              :inspection-mode="true"
-              :mark-red="parseMode && selectedHives.length === 0"
-              @select-hive="selectHive($event)"
-            ></ApiaryPreviewHiveSelector>
-          </v-col>
-
-          <v-col class="mobile-1 py-1 py-sm-3" cols="12" md="3">
+        <v-row v-if="!editMode && canSwitchMode" class="no-print">
+          <v-col cols="12" class="py-0">
             <InspectModeSelector
-              v-if="
-                !editMode &&
-                  (permissions.includes('test-offline-input') ||
-                    permissions.includes('offline-input'))
-              "
               :selected-mode="selectedMode"
               @set-selected-mode="setSelectedMode = $event"
             />
           </v-col>
         </v-row>
+        <section v-if="onlineMode" class="inspect-section no-print">
+          <h2 class="inspect-section__title">
+            <v-icon small>mdi-beehive-outline</v-icon>
+            {{ $tc('hive', 2) }}
+          </h2>
+          <labelWithDescription
+            v-if="parseMode"
+            :plain-text="treeselectLabel"
+            :parse-mode="true"
+            :check-answer="selectedHiveSetId === null"
+            :parsed-images="parsedImages['location']"
+          ></labelWithDescription>
+          <Treeselect
+            v-if="sortedHiveSets && sortedHiveSets.length > 0"
+            v-model="selectedHiveSetId"
+            :options="sortedHiveSets"
+            :normalizer="normalizerHiveSets"
+            :placeholder="treeselectLabel"
+            :no-results-text="`${$t('no_results')}`"
+            :disable-branch-nodes="true"
+            :default-expand-level="1"
+            :class="parseMode && selectedHiveSetId === null ? 'color-red' : ''"
+            @input="selectHiveSet($event)"
+          />
+          <v-switch
+            v-if="selectedHiveSet"
+            v-model="allHivesSelected"
+            class="mt-3"
+            :label="
+              selectedHiveSet.users
+                ? $t('select_all_editable_hives')
+                : $t('select_all_hives')
+            "
+            hide-details
+          ></v-switch>
+          <labelWithDescription
+            v-if="parseMode"
+            :plain-text="$t('Select') + ' ' + $tc('hive', 1)"
+            :parse-mode="true"
+            :check-answer="selectedHives.length === 0"
+            :parsed-images="parsedImages['hive']"
+          ></labelWithDescription>
+          <ApiaryPreviewHiveSelector
+            v-if="selectedHiveSet && editableHives && editableHives.length > 0"
+            class="mt-3"
+            :hives="selectedHiveSet.hives"
+            :hives-selected="selectedHives"
+            :hives-editable="editableHives"
+            :inspection-mode="true"
+            :mark-red="parseMode && selectedHives.length === 0"
+            @select-hive="selectHive($event)"
+          ></ApiaryPreviewHiveSelector>
+        </section>
 
-        <v-row class="mb-3 no-print">
-          <v-col v-if="onlineMode" cols="12" sm="4">
-            <div class="d-flex justify-flex-start align-center">
-              <v-icon dark color="accent" class="mr-2"
-                >mdi-calendar-edit</v-icon
+        <section class="inspect-section no-print">
+          <v-row>
+            <v-col v-if="onlineMode" cols="12" sm="6" class="py-0 py-sm-3">
+              <h2 class="inspect-section__title">
+                <v-icon small>mdi-calendar-outline</v-icon>
+                {{ $t('Date_of_inspection') }}
+                <span
+                  v-if="forceInspectionDate || invalidDate"
+                  class="ml-2 accent--text cursor-pointer"
+                  @click="inspectionDate = getNow()"
+                  v-text="$t('Now')"
+                ></span>
+              </h2>
+              <labelWithDescription
+                v-if="parseMode"
+                :plain-text="$t('Date_of_inspection')"
+                :parsed-date="true"
+                :parse-mode="true"
+                :check-answer="activeInspection.date === null || invalidDate"
+                :parsed-images="parsedImages['date']"
+              ></labelWithDescription>
+              <Datetime
+                v-model="inspectionDate"
+                type="datetime"
+                class="inspect-input"
+                :input-style="
+                  parseMode && (activeInspection.date === null || invalidDate)
+                    ? 'background-color: #ffe5e7;'
+                    : ''
+                "
+                :max-datetime="endOfToday"
+                :placeholder="
+                  forceInspectionDate || invalidDate
+                    ? $t('select_inspection_date')
+                    : null
+                "
               >
-              <div class="inspection-date">
-                <div v-if="!parseMode" class="beep-label">
-                  <span v-text="$t('Date_of_inspection')"></span>
-                  <span
-                    v-if="forceInspectionDate || invalidDate"
-                    class="ml-3 font-weight-bold accent--text cursor-pointer"
-                    @click="inspectionDate = getNow()"
-                    v-text="$t('Now')"
-                  ></span>
-                </div>
-                <labelWithDescription
-                  v-if="parseMode"
-                  :plain-text="$t('Date_of_inspection')"
-                  :parsed-date="true"
-                  :parse-mode="true"
-                  :check-answer="activeInspection.date === null || invalidDate"
-                  :parsed-images="parsedImages['date']"
-                ></labelWithDescription>
-                <Datetime
-                  v-if="activeInspection"
-                  v-model="inspectionDate"
-                  type="datetime"
-                  class="color-accent"
-                  :input-style="
-                    parseMode && (activeInspection.date === null || invalidDate)
-                      ? 'background-color: #ffe5e7;'
-                      : ''
-                  "
-                  :disabled="offlineMode"
-                  :max-datetime="endOfToday"
-                  :placeholder="
-                    forceInspectionDate || invalidDate
-                      ? $t('select_inspection_date')
-                      : null
-                  "
+                <template slot="button-cancel">
+                  <v-btn text color="accent">{{ $t('Cancel') }}</v-btn>
+                </template>
+                <template slot="button-confirm">
+                  <v-btn text color="accent">{{ $t('ok') }}</v-btn>
+                </template>
+              </Datetime>
+            </v-col>
+            <v-col
+              v-if="!uploadMode && checklists !== null && checklists.length > 0"
+              cols="12"
+              :sm="onlineMode ? 6 : 12"
+            >
+              <h2 class="inspect-section__title">
+                <v-icon small>mdi-clipboard-list-outline</v-icon>
+                {{ $tc('checklist', 1) }}
+              </h2>
+              <Treeselect
+                v-model="selectedChecklistId"
+                :options="checklists"
+                :normalizer="normalizer"
+                :placeholder="`${$t('Select') + ' ' + $tc('checklist', 1)}`"
+                :no-results-text="`${$t('no_results')}`"
+                @input="switchChecklist($event)"
+              >
+                <div
+                  slot="option-label"
+                  slot-scope="{ node }"
+                  class="d-flex align-center"
                 >
-                  <template slot="button-cancel">
-                    <v-btn text color="accent">{{ $t('Cancel') }}</v-btn>
-                  </template>
-                  <template slot="button-confirm">
-                    <v-btn text color="accent">{{ $t('ok') }}</v-btn>
-                  </template>
-                </Datetime>
-              </div>
-            </div>
-          </v-col>
-
-          <v-col v-if="!uploadMode" cols="12" :sm="offlineMode ? 8 : 4">
-            <div
-              v-if="checklists !== null && checklists.length > 0"
-              class="beep-label mt-n3 mt-sm-0"
-              v-text="`${$t('Select') + ' ' + $tc('checklist', 1)}`"
-            ></div>
-            <Treeselect
-              v-if="checklists !== null && checklists.length > 0"
-              v-model="selectedChecklistId"
-              :options="checklists"
-              :normalizer="normalizer"
-              :placeholder="`${$t('Select') + ' ' + $tc('checklist', 1)}`"
-              :no-results-text="`${$t('no_results')}`"
-              @input="switchChecklist($event)"
-            />
-          </v-col>
-
-          <v-col v-if="parseMode && onlineMode" cols="12" sm="4">
-            <ParsedPages
-              :selected-checklist-svg="selectedChecklistSvg"
-            ></ParsedPages>
-          </v-col>
-
+                  <span class="flex-grow-1 text-truncate">{{ node.label }}</span>
+                  <v-btn
+                    v-if="node.raw.owner"
+                    icon
+                    small
+                    :title="$t('Edit_checklist')"
+                    :aria-label="$t('Edit_checklist')"
+                    @mousedown.stop.prevent="editChecklist(node.id)"
+                  >
+                    <v-icon small>mdi-pencil-outline</v-icon>
+                  </v-btn>
+                </div>
+              </Treeselect>
+            </v-col>
+            <v-col v-if="parseMode && onlineMode" cols="12">
+              <ParsedPages
+                :selected-checklist-svg="selectedChecklistSvg"
+              ></ParsedPages>
+            </v-col>
           <v-col v-if="uploadMode" cols="12" sm="8">
             <div class="d-flex justify-start align-center">
               <div
@@ -341,33 +301,6 @@
             />
           </v-col>
 
-          <v-col v-if="!uploadMode && mobile" class="d-flex" cols="12" sm="4">
-            <v-spacer></v-spacer>
-            <v-btn
-              v-if="selectedChecklist && selectedChecklist.owner"
-              tile
-              outlined
-              class="save-button-mobile-wide"
-              color="accent"
-              @click="editChecklist"
-            >
-              <v-icon left>mdi-pencil</v-icon>
-              {{ $t('Edit_checklist') }}
-            </v-btn>
-          </v-col>
-
-          <v-col v-if="!onlineMode" cols="12" sm="4">
-            <InspectModeSelector
-              v-if="
-                !editMode &&
-                  (permissions.includes('test-offline-input') ||
-                    permissions.includes('offline-input'))
-              "
-              :selected-mode="selectedMode"
-              @set-selected-mode="setSelectedMode = $event"
-            />
-          </v-col>
-
           <v-col v-if="onlineMode && forceInspectionDate" cols="12">
             <v-alert
               type="error"
@@ -380,83 +313,15 @@
               {{ $t('input_only_possible_when_date_present') }}
             </v-alert>
           </v-col>
-        </v-row>
-
+          </v-row>
+        </section>
         <!-- Inspection items from checklist -->
         <div v-if="onlineMode">
-          <v-card
-            v-for="(mainCategory, index) in selectedChecklist.categories"
-            :key="index"
-            outlined
-            class="mt-3"
-          >
-            <v-card-title
-              :class="
-                `hive-inspect-card-title ${
-                  showCategoriesByIndex[index]
-                    ? 'hive-inspect-card-title--border-bottom'
-                    : ''
-                } cursor-pointer`
-              "
-              @click="toggleCategory(index)"
-            >
-              <v-row class="my-0">
-                <v-col cols="12" class="py-0">
-                  <span>{{ getLabel(mainCategory) }}</span>
-                  <div class="float-right">
-                    <v-icon
-                      :class="
-                        `toggle-icon mdi ${
-                          showCategoriesByIndex[index]
-                            ? 'mdi-minus'
-                            : 'mdi-plus'
-                        }`
-                      "
-                    ></v-icon>
-                  </div>
-                </v-col>
-              </v-row>
-            </v-card-title>
-
-            <SlideYUpTransition :duration="150">
-              <!-- New dynamic checklist -->
-              <v-card-text v-if="showCategoriesByIndex[index] === true">
-                <v-row class="sub-inspection-wrapper my-0">
-                  <v-col
-                    v-for="(category, catIndex) in mainCategory.children"
-                    :key="catIndex"
-                    cols="12"
-                  >
-                    <checklistFieldset
-                      v-if="activeInspection"
-                      :object="activeInspection.items"
-                      :category="category"
-                      :locale="locale"
-                      :parse-mode="parseMode"
-                    ></checklistFieldset>
-                  </v-col>
-                </v-row>
-              </v-card-text>
-            </SlideYUpTransition>
-            <v-overlay
-              :absolute="true"
-              :value="forceInspectionDate"
-              :opacity="0.5"
-              color="white"
-              z-index="3"
-              class="input-disabled-overlay"
-            >
-            </v-overlay>
-          </v-card>
-
           <!-- General inspection items -->
           <v-card outlined class="mt-3">
             <v-card-title
-              :class="
-                `hive-inspect-card-title ${
-                  showGeneral ? 'hive-inspect-card-title--border-bottom' : ''
-                }`
-              "
+              class="hive-inspect-card-title cursor-pointer"
+              @click="showGeneral = !showGeneral"
             >
               <v-row class="my-0">
                 <v-col cols="12" class="py-0 mt-n1">
@@ -465,10 +330,9 @@
                     <v-icon
                       :class="
                         `toggle-icon mdi ${
-                          showGeneral ? 'mdi-minus' : 'mdi-plus'
+                          showGeneral ? 'mdi-chevron-up' : 'mdi-chevron-down'
                         }`
                       "
-                      @click="showGeneral = !showGeneral"
                     ></v-icon>
                   </div>
                 </v-col>
@@ -478,13 +342,9 @@
               <v-card-text v-if="showGeneral">
                 <v-row class="sub-inspection-wrapper my-0">
                   <v-col cols="12">
-                    <div
-                      class="overline mb-2"
-                      v-text="`${$t('positive_impression')}`"
-                    ></div>
-                    <div class="sub-inspection-details rounded-border">
+                    <div>
                       <v-row>
-                        <v-col cols="12" sm="4">
+                        <v-col cols="12" sm="6">
                           <labelWithDescription
                             :plain-text="$t('positive_impression')"
                             :parse-mode="parseMode"
@@ -496,9 +356,10 @@
                             v-if="activeInspection"
                             :object="activeInspection"
                             property="impression"
+                            colored
                           ></smileRating>
                         </v-col>
-                        <v-col cols="12" sm="4">
+                        <v-col cols="12" sm="6">
                           <labelWithDescription
                             :plain-text="$t('needs_attention')"
                             :parse-mode="parseMode"
@@ -630,6 +491,75 @@
               </v-card-text>
             </SlideYUpTransition>
           </v-card>
+          <v-card
+            v-for="(mainCategory, index) in selectedChecklist.categories"
+            :key="index"
+            outlined
+            class="mt-3"
+          >
+            <v-card-title
+              class="hive-inspect-card-title cursor-pointer"
+              @click="toggleCategory(index)"
+            >
+              <v-row class="my-0">
+                <v-col cols="12" class="py-0">
+                  <span>{{ getLabel(mainCategory) }}</span>
+                  <div class="float-right">
+                    <v-icon
+                      :class="
+                        `toggle-icon mdi ${
+                          showCategoriesByIndex[index]
+                            ? 'mdi-chevron-up'
+                            : 'mdi-chevron-down'
+                        }`
+                      "
+                    ></v-icon>
+                  </div>
+                </v-col>
+              </v-row>
+            </v-card-title>
+
+            <SlideYUpTransition :duration="150">
+              <!-- New dynamic checklist -->
+              <v-card-text v-if="showCategoriesByIndex[index] === true">
+                <v-row class="sub-inspection-wrapper my-0">
+                  <v-col
+                    v-for="(category, catIndex) in mainCategory.children"
+                    :key="catIndex"
+                    cols="12"
+                  >
+                    <checklistFieldset
+                      v-if="activeInspection"
+                      :object="activeInspection.items"
+                      :category="category"
+                      :locale="locale"
+                      :parse-mode="parseMode"
+                    ></checklistFieldset>
+                  </v-col>
+                </v-row>
+              </v-card-text>
+            </SlideYUpTransition>
+            <v-overlay
+              :absolute="true"
+              :value="forceInspectionDate"
+              :opacity="0.5"
+              color="white"
+              z-index="3"
+              class="input-disabled-overlay"
+            >
+            </v-overlay>
+          </v-card>
+          <v-btn
+            block
+            depressed
+            color="accent"
+            class="mt-6"
+            :disabled="saveDisabled"
+            @click.prevent="confirmSaveInspection"
+          >
+            <v-icon left>mdi-check</v-icon>
+            {{ $t('save') }}
+          </v-btn>
         </div>
       </v-container>
     </v-form>
@@ -955,8 +885,21 @@ export default {
     locale() {
       return this.$i18n.locale
     },
-    mobile() {
-      return this.$vuetify.breakpoint.mobile
+    saveDisabled() {
+      return (
+        !this.valid ||
+        (this.selectedHives && this.selectedHives.length === 0) ||
+        this.showLoadingIcon ||
+        this.forceInspectionDate ||
+        this.invalidDate ||
+        (this.activeInspection && this.activeInspection.date === null)
+      )
+    },
+    canSwitchMode() {
+      return (
+        this.permissions.includes('test-offline-input') ||
+        this.permissions.includes('offline-input')
+      )
     },
     modeText() {
       return this.permissions.includes('test-offline-input') ||
@@ -1545,7 +1488,10 @@ export default {
       } else if (this.offlineMode) {
         this.storeInspectionMode('Offline')
       }
-      this.$router.push(this.checklistLink)
+      this.$router.push({
+        ...this.checklistLink,
+        params: { id: id || this.selectedChecklistId },
+      })
     },
     findHiveSetId(input) {
       if (typeof input === 'string') {
@@ -1985,11 +1931,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.hives-switch {
-  .v-input--selection-controls {
-    margin-top: 0 !important;
-  }
-}
 .select-checklist {
   margin-top: 1px !important;
 }
@@ -1997,24 +1938,102 @@ export default {
   cursor: pointer;
 }
 .hive-inspect-card-title {
+  font-size: 16px !important;
+  font-weight: 600;
   line-height: 1.5rem !important;
-  background-color: $color-orange-medium;
-  &.hive-inspect-card-title--border-bottom {
-    border-bottom: 1px solid $color-grey-light;
-  }
 }
 
 .inspection-date {
   max-width: calc(100% - 24px);
 }
 
-$orders: ('1', '2', '3');
 
-@each $o in $orders {
-  .mobile-#{$o} {
-    @include for-phone-only {
-      order: #{$o};
-    }
+.inspect-section {
+  margin-bottom: 24px;
+}
+.inspect-section__title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+</style>
+
+<style lang="scss">
+// shadcn-like look: flat, thin borders, small radius, one type scale, sentence case
+$border: #e4e4e7;
+$text: #18181b;
+$accent: #f29100;
+.inspect-page {
+  font-size: 16px;
+  .v-card {
+    border: 1px solid $border !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+  }
+  .v-btn {
+    text-transform: none;
+    letter-spacing: 0;
+    border-radius: 6px !important;
+  }
+  // one text colour; hierarchy comes from size and weight only
+  .overline,
+  .beep-label,
+  .name-label,
+  .v-label,
+  .info-text {
+    font-size: 14px !important;
+    font-weight: 500;
+    line-height: 20px;
+    color: $text !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+  }
+  .overline {
+    font-size: 15px !important;
+    font-weight: 600;
+  }
+  .v-card__title,
+  h2 {
+    color: $text;
+  }
+  // no box-in-box: only the outer card has a border
+  .rounded-border {
+    padding: 0;
+    border: 0;
+  }
+  .v-card__text {
+    color: $text;
+  }
+  // warm sliders instead of grey
+  .v-slider__track-background {
+    background-color: #fde3b8 !important;
+  }
+  .v-slider__track-fill,
+  .v-slider__thumb,
+  .v-slider__thumb-label {
+    background-color: $accent !important;
+    border-color: $accent !important;
+  }
+  .v-slider__tick {
+    background-color: #f5c77a !important;
+  }
+  .vue-treeselect__control,
+  .vdatetime-input {
+    min-height: 40px;
+    font-size: 16px;
+    border: 1px solid $border;
+    border-radius: 6px;
+  }
+  .vdatetime-input {
+    width: 100%;
+    padding: 0 12px;
+  }
+  input,
+  textarea {
+    font-size: 16px;
   }
 }
 </style>

@@ -415,14 +415,16 @@
               <v-icon v-if="hive.attention" class="red--text">
                 mdi-clipboard-alert-outline
               </v-icon>
-              <v-icon v-if="hive.impression === 1" class="red--text">
-                mdi-emoticon-sad
-              </v-icon>
-              <v-icon v-if="hive.impression === 3" class="green--text">
-                mdi-emoticon-happy
-              </v-icon>
-              <v-icon v-if="hive.impression === 2" class="orange--text">
-                mdi-emoticon-neutral
+              <v-icon
+                v-if="impressions[hive.impression]"
+                :color="impressions[hive.impression].color"
+                :title="
+                  $t('positive_impression') +
+                    ': ' +
+                    $t(impressions[hive.impression].label)
+                "
+              >
+                {{ impressions[hive.impression].icon }}
               </v-icon>
               <div
                 v-if="
@@ -557,6 +559,7 @@
 
 <script>
 import HiveIcon from '@components/hive-icon.vue'
+import { impressions } from '@components/input-fields/impressions.js'
 import { darkIconMixin } from '@mixins/darkIconMixin'
 
 export default {
@@ -594,6 +597,7 @@ export default {
     },
   },
   data: () => ({
+    impressions,
     showMenu: false,
     x: 0,
     y: 0,
