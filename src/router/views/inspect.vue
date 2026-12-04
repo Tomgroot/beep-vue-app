@@ -42,7 +42,12 @@
       v-model="valid"
       class="inspect-page no-print"
     >
-      <v-toolbar v-if="ready" class="save-bar zindex4" dense light>
+      <v-toolbar
+        v-if="ready && !onlineMode"
+        class="save-bar zindex4"
+        dense
+        light
+      >
         <v-spacer></v-spacer>
         <v-btn
           v-if="onlineMode"
@@ -110,6 +115,7 @@
           !printMode && activeInspection && selectedChecklist !== null && ready
         "
         class="content-container no-print"
+        :class="{ 'mt-3': onlineMode }"
       >
         <v-row v-if="errorMessage">
           <v-col cols="12">
@@ -232,7 +238,7 @@
             >
               <h2 class="inspect-section__title">
                 <v-icon small>mdi-clipboard-list-outline</v-icon>
-                {{ $tc('checklist', 1) }}
+                <span class="text-capitalize">{{ $tc('checklist', 1) }}</span>
               </h2>
               <Treeselect
                 v-model="selectedChecklistId"
@@ -317,29 +323,49 @@
         </section>
         <!-- Inspection items from checklist -->
         <div v-if="onlineMode">
-          <!-- General inspection items -->
-          <v-card outlined class="mt-3">
-            <v-card-title
-              class="hive-inspect-card-title cursor-pointer"
-              @click="showGeneral = !showGeneral"
-            >
-              <v-row class="my-0">
-                <v-col cols="12" class="py-0 mt-n1">
-                  <span>{{ $t('overall') }}</span>
-                  <div class="float-right">
-                    <v-icon
-                      :class="
-                        `toggle-icon mdi ${
-                          showGeneral ? 'mdi-chevron-up' : 'mdi-chevron-down'
-                        }`
-                      "
-                    ></v-icon>
-                  </div>
-                </v-col>
-              </v-row>
+          <v-card
+            v-for="(mainCategory, index) in selectedChecklist.categories"
+            :key="index"
+            outlined
+            class="mt-3"
+          >
+            <v-card-title class="hive-inspect-card-title">
+              <span>{{ getLabel(mainCategory) }}</span>
             </v-card-title>
-            <SlideYUpTransition :duration="150">
-              <v-card-text v-if="showGeneral">
+            <v-card-text>
+                <v-row class="sub-inspection-wrapper my-0">
+                  <v-col
+                    v-for="(category, catIndex) in mainCategory.children"
+                    :key="catIndex"
+                    cols="12"
+                  >
+                    <checklistFieldset
+                      v-if="activeInspection"
+                      :object="activeInspection.items"
+                      :category="category"
+                      :locale="locale"
+                      :parse-mode="parseMode"
+                    ></checklistFieldset>
+                  </v-col>
+                </v-row>
+            </v-card-text>
+            <v-overlay
+              :absolute="true"
+              :value="forceInspectionDate"
+              :opacity="0.5"
+              color="white"
+              z-index="3"
+              class="input-disabled-overlay"
+            >
+            </v-overlay>
+          </v-card>
+          <!-- General inspection items -->
+          <section class="inspect-section mt-6 no-print">
+            <h2 class="inspect-section__title">
+              <v-icon small>mdi-star-outline</v-icon>
+              {{ $t('overall') }}
+            </h2>
+            <div>
                 <v-row class="sub-inspection-wrapper my-0">
                   <v-col cols="12">
                     <div>
@@ -408,7 +434,15 @@
                   </v-overlay>
                 </v-row>
 
-                <v-row class="sub-inspection-wrapper my-0">
+                <a
+                  v-if="!reminderShown"
+                  class="d-inline-block mt-2 accent--text"
+                  @click="showReminder = true"
+                >
+                  <v-icon small color="accent">mdi-plus</v-icon>
+                  {{ $t('reminder') }}
+                </a>
+                <v-row v-else class="sub-inspection-wrapper my-0">
                   <v-col cols="12">
                     <div
                       class="overline mb-2"
@@ -488,78 +522,20 @@
                     </div>
                   </v-col>
                 </v-row>
-              </v-card-text>
-            </SlideYUpTransition>
-          </v-card>
-          <v-card
-            v-for="(mainCategory, index) in selectedChecklist.categories"
-            :key="index"
-            outlined
-            class="mt-3"
-          >
-            <v-card-title
-              class="hive-inspect-card-title cursor-pointer"
-              @click="toggleCategory(index)"
+            </div>
+          </section>
+          <div class="inspect-savebar no-print">
+            <v-spacer></v-spacer>
+            <v-btn
+              depressed
+              color="accent"
+              :disabled="saveDisabled"
+              @click.prevent="confirmSaveInspection"
             >
-              <v-row class="my-0">
-                <v-col cols="12" class="py-0">
-                  <span>{{ getLabel(mainCategory) }}</span>
-                  <div class="float-right">
-                    <v-icon
-                      :class="
-                        `toggle-icon mdi ${
-                          showCategoriesByIndex[index]
-                            ? 'mdi-chevron-up'
-                            : 'mdi-chevron-down'
-                        }`
-                      "
-                    ></v-icon>
-                  </div>
-                </v-col>
-              </v-row>
-            </v-card-title>
-
-            <SlideYUpTransition :duration="150">
-              <!-- New dynamic checklist -->
-              <v-card-text v-if="showCategoriesByIndex[index] === true">
-                <v-row class="sub-inspection-wrapper my-0">
-                  <v-col
-                    v-for="(category, catIndex) in mainCategory.children"
-                    :key="catIndex"
-                    cols="12"
-                  >
-                    <checklistFieldset
-                      v-if="activeInspection"
-                      :object="activeInspection.items"
-                      :category="category"
-                      :locale="locale"
-                      :parse-mode="parseMode"
-                    ></checklistFieldset>
-                  </v-col>
-                </v-row>
-              </v-card-text>
-            </SlideYUpTransition>
-            <v-overlay
-              :absolute="true"
-              :value="forceInspectionDate"
-              :opacity="0.5"
-              color="white"
-              z-index="3"
-              class="input-disabled-overlay"
-            >
-            </v-overlay>
-          </v-card>
-          <v-btn
-            block
-            depressed
-            color="accent"
-            class="mt-6"
-            :disabled="saveDisabled"
-            @click.prevent="confirmSaveInspection"
-          >
-            <v-icon left>mdi-check</v-icon>
-            {{ $t('save') }}
-          </v-btn>
+              <v-icon left>mdi-check</v-icon>
+              {{ $t('save') }}
+            </v-btn>
+          </div>
         </div>
       </v-container>
     </v-form>
@@ -616,7 +592,6 @@ import {
 import { momentFullDateTime, momentISO8601 } from '@mixins/momentMixin'
 import OfflineInspection from '@components/offline-inspection.vue'
 import ParsedPages from '@components/parsed-pages.vue'
-import { SlideYUpTransition } from 'vue2-transitions'
 import smileRating from '@components/input-fields/smile-rating.vue'
 import Treeselect from '@riophae/vue-treeselect'
 import UploadInspection from '@components/upload-inspection.vue'
@@ -633,7 +608,6 @@ export default {
     Layout,
     OfflineInspection,
     ParsedPages,
-    SlideYUpTransition,
     smileRating,
     UploadInspection,
     yesNoRating,
@@ -685,8 +659,7 @@ export default {
       selectedChecklist: null,
       activeInspection: null,
       selectedChecklistId: null,
-      showGeneral: true,
-      showCategoriesByIndex: [],
+      showReminder: false,
       showLoadingIcon: false,
       valid: false,
       ready: false,
@@ -884,6 +857,13 @@ export default {
     },
     locale() {
       return this.$i18n.locale
+    },
+    reminderShown() {
+      return (
+        this.showReminder ||
+        !!this.reminderDate ||
+        !!this.activeInspection.reminder
+      )
     },
     saveDisabled() {
       return (
@@ -1219,17 +1199,6 @@ export default {
         this.selectedChecklist = response.data.checklist
         this.selectedChecklistId = response.data.checklist.id
         this.lastSelectedChecklistId = response.data.checklist.id
-
-        if (
-          this.selectedChecklist !== null &&
-          this.selectedChecklist.categories.length > 0
-        ) {
-          const numberOfCategories = this.selectedChecklist.categories.length
-          this.showCategoriesByIndex = []
-          for (var i = 0; i < numberOfCategories; i++) {
-            this.showCategoriesByIndex.push(this.parseMode)
-          }
-        }
 
         var itemsObject = {}
         this.selectedChecklist.category_ids.map((categoryId) => {
@@ -1661,12 +1630,6 @@ export default {
       this.allHivesSelected = false
       this.getParsedOverallAnswers()
       this.showLoadingIcon = false
-      if (this.selectedChecklist) {
-        this.showCategoriesByIndex = []
-        for (var i = 0; i < this.selectedChecklist.categories.length; i++) {
-          this.showCategoriesByIndex.push(true)
-        }
-      }
       if (this.enableTestOutput && this.queriedMode === 'parse') {
         // TODO disable when enableTestOutput is disabled
         this.$store.commit('inspections/setData', {
@@ -1912,13 +1875,6 @@ export default {
     storeInspectionMode(value) {
       localStorage.beepSelectedInspectionMode = value
     },
-    toggleCategory(index) {
-      this.$set(
-        this.showCategoriesByIndex,
-        index,
-        !this.showCategoriesByIndex[index]
-      )
-    },
     validateText(value, property, maxLength) {
       if (value !== null && value.length > maxLength + 1) {
         value = value.substring(0, maxLength)
@@ -1938,6 +1894,11 @@ export default {
   cursor: pointer;
 }
 .hive-inspect-card-title {
+  position: sticky;
+  top: 48px;
+  z-index: 4;
+  background: white;
+  border-radius: 6px 6px 0 0;
   font-size: 16px !important;
   font-weight: 600;
   line-height: 1.5rem !important;
@@ -1947,8 +1908,19 @@ export default {
   max-width: calc(100% - 24px);
 }
 
-
+.inspect-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  margin-top: 24px;
+  background: white;
+  border-top: 1px solid #e4e4e7;
+}
 .inspect-section {
+  position: relative;
   margin-bottom: 24px;
 }
 .inspect-section__title {
